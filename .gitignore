@@ -8,3 +8,4 @@ tools/*.npz
 tools/roads.json
 tools/line.json
 *.png
+!icons/*.png
