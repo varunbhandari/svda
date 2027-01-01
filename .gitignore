@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+tools/car-models/fr/
+tools/car-models/log_*.txt
+tools/*.npz
+tools/roads.json
+tools/line.json
+*.png

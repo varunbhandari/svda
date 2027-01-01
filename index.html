@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steve and Varun Do America: Stunt Road</title>
+<meta name="claude:search" content="A 3D driving game for phones, tablets and computers, set on Stunt Road in Calabasas, California. Pick the 199 or the Elicé, drive uphill or downhill through timed checkpoints, stay right of the double yellow, give cyclists room and be patient behind the minivan. Sunny canyon scenery built from survey data. Also known as a canyon racing game, checkpoint racer or kids car game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
+<style>
+:root{color-scheme:light;--ink:#15171a;--sign:#f7b500;--paper:#fffaf0;--red:#d9281f;--green:#0b6b3a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#b9c9d2;color:var(--ink);font:600 16px/1.35 Overpass,"Helvetica Neue",Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #1f7ae0;outline-offset:2px}
+[hidden]{display:none!important}
+.screen{position:fixed;inset:0;display:flex}
+#menu{pointer-events:none;flex-direction:column;justify-content:space-between;padding:18px}
+#menu>*{pointer-events:auto}
+#menu h1{margin:0;font-weight:900;font-size:clamp(32px,5.4vw,52px);line-height:1.02;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35),0 4px 22px rgba(0,0,0,.45);max-width:11em;pointer-events:none}
+#menu h1 small{display:block;font-size:.5em;font-weight:800;margin-top:.35em}
+#panel{background:var(--paper);border-radius:14px;padding:14px;width:min(560px,100%);display:grid;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.35);max-height:74vh;overflow:auto;touch-action:pan-y}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px}
+.pick button{min-height:46px;padding:7px 8px;border-radius:9px;background:#e9e0cc;line-height:1.15}
+.pick button b{display:block;font-weight:900;font-size:18px}
+.pick button span{font-size:13px;display:block}.pick button em{display:block;font-style:normal;font-weight:800;font-size:14px;margin-top:4px}
+.pick button[aria-pressed=true]{background:var(--ink);color:#fff}
+.go{min-height:56px;border-radius:10px;background:var(--sign);font-weight:900;font-size:22px;padding:8px 18px}
+.go:active{transform:translateY(1px)}
+#rules{margin:0;font-size:14px;display:grid;grid-template-columns:1fr 1fr;gap:3px 14px}
+#best{font-size:14px;margin:0}
+#credit{margin:0;font-size:13px;opacity:.75}
+#hud{pointer-events:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#hud .tl{position:absolute;left:14px;top:12px}
+#speed{font-weight:900;font-size:46px;line-height:.9}#speed i{font-style:normal;font-size:16px;font-weight:800;margin-left:5px}
+#grade{font-size:15px;margin-top:4px}
+#pts{font-weight:900;font-size:19px;margin-top:5px}
+#mult{color:var(--sign)}
+#clock{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);border-radius:10px;padding:7px 16px 5px;text-align:center;text-shadow:none;min-width:128px}
+#clock b{display:block;font-weight:900;font-size:36px;line-height:1;font-variant-numeric:tabular-nums}
+#clock span{font-size:13px}
+#clock.low{background:var(--red)}
+#lines{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#score{font-size:14px;margin-top:4px}
+#map{position:absolute;right:12px;top:12px;width:112px;height:112px;border-radius:12px;pointer-events:auto;background:rgba(21,23,26,.72)}
+#tools{position:absolute;right:12px;top:132px;display:flex;gap:8px;pointer-events:auto}
+#tools button{width:52px;height:44px;border-radius:10px;background:rgba(21,23,26,.72);color:#fff;font-size:13px;font-weight:800}
+#say{position:absolute;left:50%;top:92px;transform:translateX(-50%);text-align:center;font-weight:900;font-size:clamp(20px,3.6vw,32px);line-height:1.1;padding:9px 16px 6px;border-radius:9px;background:var(--sign);color:var(--ink);text-shadow:none;opacity:0;transition:opacity .15s;width:max-content;max-width:min(76vw,560px)}
+#say.on{opacity:1}#say.bad{background:var(--red);color:#fff}#say.good{background:var(--green);color:#fff}
+#say small{display:block;font-size:.58em;font-weight:800;margin-top:3px}
+#steer{position:absolute;left:0;bottom:0;width:50%;height:62%;pointer-events:auto;touch-action:none}
+#track{position:absolute;left:22px;bottom:30px;width:min(250px,calc(100% - 34px));height:74px;border-radius:37px;background:rgba(21,23,26,.5);border:2px solid rgba(255,255,255,.55)}
+#track:before,#track:after{content:"";position:absolute;top:50%;width:13px;height:13px;border:solid #fff;border-width:4px 0 0 4px;transform:translateY(-50%) rotate(-45deg);left:22px}
+#track:after{left:auto;right:22px;transform:translateY(-50%) rotate(135deg)}
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:var(--sign);box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.pedal{position:absolute;bottom:26px;pointer-events:auto;touch-action:none;border-radius:14px;color:#fff;font-weight:900;font-size:17px;border:2px solid rgba(255,255,255,.6);text-shadow:none}
+#brake{right:122px;width:94px;height:88px;background:rgba(190,32,24,.82)}
+#gas{right:18px;width:92px;height:128px;background:rgba(11,107,58,.85)}
+.pedal.on{filter:brightness(1.45);transform:translateY(3px)}
+#wait{position:absolute;left:50%;top:39%;transform:translateX(-50%);width:210px;text-align:center;font-weight:800;font-size:15px}
+#wait div{height:10px;border-radius:5px;background:rgba(0,0,0,.5);margin-top:4px;overflow:hidden}#wait div i{display:block;height:100%;width:0;background:var(--sign)}
+.over{align-items:center;justify-content:center;background:rgba(21,23,26,.62);padding:14px;overflow:auto;touch-action:pan-y}
+.card{background:var(--paper);border-radius:14px;padding:20px;width:min(440px,100%);display:grid;gap:12px;margin:auto}
+.card h2{margin:0;font-weight:900;font-size:34px;line-height:1.05}.card p{margin:0}
+.card .alt{min-height:48px;border-radius:10px;background:#e9e0cc;font-weight:800}
+.card svg{width:100%;height:auto;max-height:36vh;border-radius:10px;display:block}
+.card table{border-collapse:collapse;width:100%;font-size:17px}.card td{padding:5px 0;border-top:1px solid #d8cdb4}.card td+td{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+#patch{display:grid;place-items:center}#patch canvas{width:min(300px,62vw,58vh);height:auto;animation:pop .55s cubic-bezier(.2,1.5,.4,1) both}@keyframes pop{from{transform:scale(.3) rotate(-25deg);opacity:0}to{transform:rotate(-5deg)}}@media(prefers-reduced-motion:reduce){#patch canvas{animation:none}}
+#load{align-items:center;justify-content:center;background:var(--sign);font-weight:900;font-size:22px;text-align:center;padding:24px;z-index:5}
+@media(max-height:520px) and (orientation:landscape){.card:has(#patch){width:min(680px,100%);grid-template-columns:auto 1fr;align-items:center}#patch{grid-row:1/span 6}#patch canvas{width:min(300px,76vh)}}
+@media(max-height:520px){#menu{flex-direction:row;align-items:flex-end;padding:12px}#menu h1{align-self:flex-start;font-size:30px;max-width:8.5em}#panel{width:min(430px,56vw);max-height:calc(100vh - 24px);padding:10px;gap:7px}.pick button{min-height:44px;padding:4px 6px}.pick button b{font-size:16px}#rules{display:none}.go{min-height:48px;font-size:19px}.card{padding:14px;gap:8px}.card h2{font-size:26px}.card svg{max-height:30vh}#map{width:92px;height:92px}#tools{top:110px}#say{top:88px;font-size:19px;padding:6px 12px 3px}#wait{top:138px}#track{bottom:20px}.pedal{bottom:16px}#gas{height:112px}}
+@media(max-width:520px){#map{width:88px;height:88px}#tools{top:106px;flex-direction:column}#clock{min-width:104px;padding:7px 10px 5px}#clock b{font-size:30px}#speed{font-size:38px}#brake{right:98px;width:78px}#gas{width:74px;right:12px}#track{left:12px}#say{top:176px;left:12px;transform:none;max-width:calc(100% - 92px);font-size:20px;padding:8px 12px 5px}#wait{top:262px}#rules{grid-template-columns:1fr}#rules li:nth-child(n+4){display:none}}
+#short{display:none;margin:0;font-size:14px;font-weight:600}
+@media(max-width:520px){#say{top:134px!important}#rules{display:none}#short{display:block}#patch canvas{width:min(280px,62vw,34vh)}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="lines"></canvas>
+<section id="hud" class="screen" hidden>
+  <div class="tl"><div id="speed">0<i>mph</i></div><div id="grade"></div><div id="score"></div><div id="pts">0 <span id="mult"></span></div></div>
+  <div id="clock"><b>0.0</b><span></span></div>
+  <canvas id="map" width="224" height="224" role="button" aria-label="Road map, tap to zoom"></canvas>
+  <div id="tools"><button id="snd">Sound</button><button id="pause">Pause</button></div>
+  <div id="say" role="status"></div>
+  <div id="wait" hidden>Following politely<div><i></i></div></div>
+  <div id="steer" aria-label="Steer: slide left or right"><div id="track"><div id="knob"></div></div></div>
+  <button id="brake" class="pedal">Brake</button><button id="gas" class="pedal">Gas</button>
+</section>
+<section id="menu" class="screen" hidden>
+  <h1>Steve and Varun Do America<small>Stunt Road, Calabasas</small></h1>
+  <div id="panel">
+    <div class="pick" id="pCar"><button data-v="c199"><b>199</b><span>Silver coupe. Rear engine, more power.</span><em>Driver: Varun</em></button><button data-v="elice"><b>Elicé</b><span>Tiny roadster. Light and nimble.</span><em>Driver: Steve</em></button></div>
+    <div class="pick" id="pDir"><button data-v="up"><b>Uphill</b><span>Mulholland to Saddle Peak</span></button><button data-v="down"><b>Downhill</b><span>Saddle Peak to Mulholland</span></button></div>
+    <div class="pick" id="pHelp"><button data-v="easy"><b>Easy</b><span>Automatic gas</span></button><button data-v="normal"><b>Medium</b><span>Some steering help</span></button><button data-v="hard"><b>Hard</b><span>You do the work</span></button></div>
+    <p id="short">Beat the clock, stay right of the yellow lines and give cyclists room. No penalties wins a patch.</p>
+    <ul id="rules" style="padding-left:18px"><li>Reach each checkpoint before the clock runs out</li><li>Crossing the yellow lines costs time</li><li>Hit a cyclist and you go to jail</li><li>Stuck behind a minivan? Wait, and it will pull over</li><li>Hold your line when fast cars pass</li><li>Slide to steer, or use the arrow keys</li><li>Finish with no penalties to win a patch</li></ul>
+    <p id="best"></p>
+    <button class="go" id="start">Drive</button>
+    <p id="credit">Road © OpenStreetMap contributors via Overture Maps. Elevation: USGS.</p>
+  </div>
+</section>
+<section id="over" class="screen over" hidden><div class="card" id="card"></div></section>
+<div id="load" class="screen">Unrolling Stunt Road…</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
