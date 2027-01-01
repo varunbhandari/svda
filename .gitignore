@@ -3,6 +3,7 @@ __pycache__/
 node_modules/
 .DS_Store
 tools/car-models/fr/
+tools/car-models/wm/
 tools/car-models/log_*.txt
 tools/*.npz
 tools/roads.json

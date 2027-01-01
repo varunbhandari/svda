@@ -29,12 +29,34 @@ const van = { rear: [[.9, 1.02, .13, 'r']], front: [[.73, .78, .14, 'w']], signa
 const LAMPS = { c199: { rear: [[.64, .65, .16, 'r']] }, elice: { rear: [[.447, .61, .075, 'r']] }, vortecce: { rear: [[.46, .69, .09, 'r'], [.7, .69, .09, 'r']], front: [[.67, .61, .13, 'w']] }, rt100: { rear: [[.67, .675, .14, 'r']], front: [[.72, .635, .13, 'w']] }, van, van2: van, van3: van };
 const ART = {};
 const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => { ART[n] = i; ok(); }; i.onerror = () => no(Error(n)); i.src = `cars/${n}.webp`; });
-export const loadArt = () => Promise.all([...HEROES.flatMap(k => [`${k}_0`, `${k}_1`, `${k}_2`, `${k}_side`]), ...OTHERS.flatMap(k => [`${k}_rear_0`, `${k}_front_0`])].map(load));
+export const loadArt = () => Promise.all([...HEROES.flatMap(k => [`${k}_0`, `${k}_1`, `${k}_2`, `${k}_side`, `${k}_wheels`, `${k}_rim`]), ...OTHERS.flatMap(k => [`${k}_rear_0`, `${k}_front_0`, `${k}_rear_wheels`, `${k}_front_wheels`, `${k}_rim`])].map(load));
 function frame(key, i, front) {
   const hero = HEROES.includes(key), F = hero ? HERO : TRAFFIC, sheet = `${hero ? key : key + (front ? '_front' : '_rear')}_${i / F.sheet | 0}`;
   return matFor(`${sheet}/${i}`, () => { const img = ART[sheet], n = i % F.sheet, w = img.width / F.cols, h = Math.round(w * F.h / F.w), c = make(w, h); c.getContext('2d').drawImage(img, n % F.cols * w, (n / F.cols | 0) * h, w, h, 0, 0, w, h); return c; });
 }
-export function warm(key, upload) { HERO.degs.forEach((_, i) => upload(frame(key, i).map)); } // have every angle ready before the run starts
+export function warm(key, upload) { HERO.degs.forEach((_, i) => { upload(frame(key, i).map); upload(wheelMap(key, i)); }); } // have every angle ready before the run starts
+
+// ---------- turning wheels ----------
+// A wheel map says, for every point of the picture, which point of the wheel shows there. Turning that point about the hub turns the
+// wheel, with the bodywork, the angle and the light still right. Top half: place on the wheel and brightness. Bottom half: how much rim and tread show.
+const wheelMaps = {}, rims = {};
+function wheelMap(key, i, front) {
+  const hero = HEROES.includes(key), name = hero ? `${key}_wheels` : `${key}_${front ? 'front' : 'rear'}_wheels`, cols = hero ? 5 : 4, n = hero ? 25 : 17;
+  return wheelMaps[`${name}/${i}`] ??= (() => { const img = ART[name], w = img.width / cols, h = img.height / Math.ceil(n / cols), c = make(w, h); c.getContext('2d').drawImage(img, i % cols * w, (i / cols | 0) * h, w, h, 0, 0, w, h); const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; })();
+}
+const rimTex = key => rims[key] ??= (() => { const i = ART[key + '_rim'], c = make(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); return tex(c); })();
+const wheelMat = key => new THREE.ShaderMaterial({
+  uniforms: { map: { value: null }, rim: { value: rimTex(key) }, spin: { value: 0 }, blur: { value: 0 } }, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D map, rim; uniform float spin, blur; varying vec2 at;
+    void main() {
+      vec2 show = texture2D(map, vec2(at.x, at.y * .5)).rg; if (show.r + show.g < .02) discard;
+      vec3 m = texture2D(map, vec2(at.x, .5 + at.y * .5)).rgb; vec2 p = m.rg * 2. - 1.; vec3 c = vec3(0.);
+      for (int i = 0; i < 6; i++) { float a = spin - blur * float(i) / 6., s = sin(a), k = cos(a); c += texture2D(rim, vec2(p.x * k + p.y * s, p.y * k - p.x * s) * .5 + .5).rgb; }
+      float block = smoothstep(-.3, .3, sin(10. * (atan(p.y, p.x) - spin))); // tread blocks catching the light
+      gl_FragColor = vec4(c / 6. * m.b * 2. * show.r + vec3(.013, .0125, .012) * block * show.g, show.r);
+      #include <colorspace_fragment>
+    }` });
 
 const JERSEY = ['#e8432e', '#1f7ae0', '#f2c21a', '#e052a0'], SKIN = ['#e3ad87', '#8d5a3a', '#c98f66'];
 export function cyclist(i, frame, facing) { // 1.2 m wide, 2 m tall, 160 pixels per metre
@@ -59,6 +81,7 @@ const SIZE = { c199: [4.43, 1.77, 1.3], elice: [3.73, 1.72, 1.1], vortecce: [4.5
 export function makeSprite(key, hero = false, seed = 0) {
   const root = new THREE.Group(), card = new THREE.Group(), bike = key === 'bike', size = SIZE[bike ? 'bike' : key.startsWith('van') ? 'van' : key], F = hero ? HERO : TRAFFIC, w = bike ? 1.2 : F.w, h = bike ? 2 : F.h, geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2 - (bike ? .05 : F.foot), 0);
   const pic = new THREE.Mesh(geo); card.add(pic); root.add(card);
+  const wheels = bike ? null : new THREE.Mesh(geo, wheelMat(key)); if (wheels) { wheels.position.z = .02; wheels.renderOrder = 1; card.add(wheels); }
   const ground = new THREE.Group(), blob = new THREE.Mesh(new THREE.PlaneGeometry(size[0] * 1.38, size[1] * 1.5).rotateX(-Math.PI / 2), blobMat); blob.position.y = .02; ground.add(blob); blob.renderOrder = -2;
   if (!bike) for (const u of [-.285, .27]) for (const z of [-.41, .41]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(.78, .5).rotateX(-Math.PI / 2), tyreMat); t.position.set(u * size[0], .025, z * size[1]); t.renderOrder = -1; ground.add(t); }
   for (const [l, hh, y] of bike ? [[1, 1.5, .8]] : key.startsWith('van') ? [[.95, 1.75, .9]] : [[.94, .78, .42], [.42, .4, 1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(size[0] * l, hh, size[1] * (l < .9 ? .7 : .9)), unseen); m.position.y = y; m.castShadow = true; ground.add(m); } root.add(ground);
@@ -68,8 +91,10 @@ export function makeSprite(key, hero = false, seed = 0) {
     half, card, ground, far: F.far, eye: F.eye, tyre: bike ? 0 : half * .46, // tyre: how far past the bumper the near tyres touch the road
     turn(angle, front, crank = 0) { // angle: how far the car points right of our line of sight, in radians
       if (bike) { const f = Math.floor((crank / 6.283 % 1 + 1) % 1 * 8); pic.material = matFor(`b${seed % 12}/${f}/${+front}`, () => cyclist(seed, f, front)); return; }
-      const d = angle * 57.3 / F.step + (F.degs.length - 1) / 2; if (now < 0 || face !== front || Math.abs(d - now) > .6) now = Math.max(0, Math.min(F.degs.length - 1, Math.round(d))); face = front; pic.material = frame(key, now, front);
+      const d = angle * 57.3 / F.step + (F.degs.length - 1) / 2; if (now < 0 || face !== front || Math.abs(d - now) > .6) now = Math.max(0, Math.min(F.degs.length - 1, Math.round(d))); face = front; pic.material = frame(key, now, front); wheels.material.uniforms.map.value = wheelMap(key, now, front);
     },
+    // Turn the wheels for so many metres of road. They are geared down five to one: at true speed a screen can't keep up, and wheels seem to stop or run backwards.
+    roll(metres) { const u = wheels?.material.uniforms; if (!u) return; const a = metres / .325 / 5; u.spin.value = (u.spin.value + a) % 6.28318; u.blur.value = Math.min(.3, a * .6); },
     light({ brake, signal, flash, front }) { // the glow sits on the lamps wherever this angle has put them
       const t = performance.now(), a = F.degs[Math.max(0, now)] / 57.3, sn = Math.sin(a), cs = Math.cos(a);
       for (const f of [0, 1]) { if (!sets[f] && !(brake || signal || flash)) continue; if (f !== +!!front) { sets[f]?.forEach(m => m.visible = false); continue; }

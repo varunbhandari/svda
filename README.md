@@ -42,7 +42,7 @@ Players choose a car, uphill or downhill, and Easy, Medium or Hard.
 | `patch.js` | The embroidered patch |
 | `cars/` | Car pictures, one per viewing angle |
 | `road.json`, `terrain.json`, `backdrop.json` | Survey data for the road and hills |
-| `tools/car-models/` | Makes the car pictures: `all.sh` renders them in Blender, `pack.py` puts them in `cars/` |
+| `tools/car-models/` | Makes the car pictures: `all.sh` renders them in Blender, `pack.py` puts them in `cars/`, and `wheelmap.py` and `packwheels.py` make the turning wheels |
 | `tools/ov.py`, `dem.py`, `proc.py`, `export.py` | Make the road data, run in that order |
 | `tools/bot.mjs` | An automatic driver that checks a full run (needs Playwright) |
 
