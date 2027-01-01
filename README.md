@@ -2,7 +2,11 @@
 
 A driving game for kids that runs in a web browser on phones, tablets and computers. It has one level: the real Stunt Road in Calabasas, California, about 4 miles with 1,323 feet of climb.
 
-## Play it on your computer
+## Play it
+
+https://varunbhandari.github.io/svda/
+
+## Run it on your computer
 
 There is nothing to install or build. The game has to be served, because browsers block it when `index.html` is opened as a file.
 
